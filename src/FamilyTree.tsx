@@ -1,3 +1,4 @@
+// src/App.tsx
 import  { useEffect, useRef, useState } from "react";
 import * as d3 from "d3";
 import {create} from "zustand";
@@ -9,15 +10,7 @@ import debounce from "debounce";
 /**
  * Read-only Family Tree App (single-file)
  *
- * - View-only: no add/edit/delete/import actions present.
- * - Features: D3 hierarchical tree (collapsible), pan/zoom, minimap, search, focus, relationship descriptor.
- * - Accessibility: role="tree", role="treeitem", keyboard navigation (arrow keys to move among direct relations).
- * - JSON Schema included for validation/reference.
- *
- * Install dependencies if you haven't:
- * npm install d3 zustand ajv uuid date-fns debounce tailwindcss postcss autoprefixer
- *
- * Then place this as src/App.tsx and run the dev server.
+ * Place this as src/App.tsx and run dev server.
  */
 
 /* ===========================
@@ -115,6 +108,8 @@ const SAMPLE_DATA: Snapshot = {
     { id: "11", fullName: "Kavita Sharma", gender: "female", birthDate: "1974-03-09", isAlive: true, parents: [], spouses: ["8"], children: ["1"] },
   ],
 };
+
+const SELF_ID: string = (SAMPLE_DATA.ui as any).selfId || SAMPLE_DATA.ui.focusedNodeId || (SAMPLE_DATA.members[0] && SAMPLE_DATA.members[0].id);
 
 /* ===========================
    Validation utils (ajv)
@@ -305,7 +300,6 @@ function Header() {
   useEffect(() => {
     if (!query) return setResults([]);
     const q = query.toLowerCase().trim();
-    // search by name OR place (city or country). removed search by id.
     const res = Object.values(members).filter((m) => {
       const nameMatch = m.fullName && m.fullName.toLowerCase().includes(q);
       const city = (m.location && m.location.city) ? m.location.city.toLowerCase() : "";
@@ -341,7 +335,7 @@ function Header() {
             <ul className="absolute z-40 bg-white border w-full mt-1 max-h-56 overflow-auto">
               {results.map((r) => (
                 <li key={r.id} className="p-2 hover:bg-gray-100 cursor-pointer" onClick={() => { setFocused(r.id); setQuery(""); }}>
-                                    <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between">
                     <div>
                       <div className="font-medium">{r.fullName}</div>
                       <div className="text-xs text-gray-500">{(r.location && `${r.location.city || ''}${r.location.city ? ', ' : ''}${r.location.country || ''}`) || 'Location unknown'}</div>
@@ -354,6 +348,12 @@ function Header() {
         </div>
       </div>
 
+      <div className="flex items-center gap-2 pr-3">
+        <button className="px-2 py-1 border rounded" onClick={() => setUI({ zoom: Math.max(0.5, ui.zoom - 0.1) })}>−</button>
+        <div className="px-2">{Math.round(ui.zoom * 100)}%</div>
+        <button className="px-2 py-1 border rounded" onClick={() => setUI({ zoom: Math.min(3, ui.zoom + 0.1) })}>+</button>
+        <button className="ml-3 px-2 py-1 border rounded" onClick={exportSnapshot}>Export JSON</button>
+      </div>
     </header>
   );
 }
@@ -362,7 +362,6 @@ function Header() {
 /* TreeCanvas: D3-managed read-only visualization with improved node design */
 function TreeCanvas() {
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const miniRef = useRef<SVGSVGElement | null>(null);
   const members = useROStore((s) => s.members);
   const focusedId = useROStore((s) => s.focusedNodeId);
   const setFocused = useROStore((s) => s.setFocused);
@@ -372,22 +371,97 @@ function TreeCanvas() {
   const setUI = useROStore((s) => s.setUI);
   const rootId = useROStore((s) => s.rootId) || Object.keys(members)[0];
 
-  // Build hierarchy focused on descendants of rootId
-  function buildHierarchy(rootIdLocal: string) {
+  // Build hierarchy focused on descendants of top-most ancestor of rootId
+  function buildHierarchyForRoot(focusId: string) {
+    // create local copy of nodes with inferred parents for spouses
     const nodes: Record<string, any> = {};
     function ensureNode(id: string) {
-      if (!nodes[id]) nodes[id] = { ...members[id], id, children: [] };
+      if (!nodes[id]) {
+        const base = members[id];
+        if (!base) {
+          nodes[id] = { id, fullName: "Unknown", parents: [], children: [], spouses: [] };
+        } else {
+          // shallow clone so we don't mutate global members
+          nodes[id] = { ...base, id, parents: [...(base.parents || [])], children: [...(base.children || [])], spouses: [...(base.spouses || [])] };
+        }
+      }
       return nodes[id];
     }
+    // create nodes for everyone
     Object.keys(members).forEach((id) => ensureNode(id));
-    Object.values(members).forEach((m) => {
-      const cur = ensureNode(m.id);
-      m.children.forEach((c) => {
-        if (!members[c]) return;
-        cur.children.push(ensureNode(c));
+
+    // infer parent link for spouses: if a member A has spouses, and A has parents but spouse has no parents,
+    // copy A.parents to spouse's parents for visualization purpose only.
+    Object.values(nodes).forEach((n: any) => {
+      if (n.spouses && n.spouses.length) {
+        n.spouses.forEach((sId: string) => {
+          const sNode = ensureNode(sId);
+          if ((!sNode.parents || sNode.parents.length === 0) && (n.parents && n.parents.length > 0)) {
+            // add inferred parents if they don't already exist
+            n.parents.forEach((p: string) => {
+              if (!sNode.parents.includes(p)) sNode.parents.push(p);
+            });
+          }
+        });
+      }
+    });
+
+    // method to find top ancestor starting from focusId (climb parents until none)
+    function findTopAncestor(id: string) {
+      const visited = new Set<string>();
+      let cur = id;
+      while (true) {
+        const node = nodes[cur];
+        if (!node) break;
+        // if no parents or parents not present in dataset -> stop
+        const validParents = (node.parents || []).filter((p: string) => nodes[p]);
+        if (!validParents || validParents.length === 0) break;
+        // prefer the first parent for climbing (heuristic)
+        const next = validParents[0];
+        if (visited.has(next)) break;
+        visited.add(next);
+        cur = next;
+      }
+      return cur;
+    }
+
+    const topAncestor = findTopAncestor(focusId);
+
+    // now build parent->children relationships for the visualization
+    // reset children arrays
+    Object.values(nodes).forEach((n: any) => n._children = []);
+    Object.values(nodes).forEach((n: any) => {
+      (n.parents || []).forEach((p: string) => {
+        if (nodes[p]) {
+          nodes[p]._children = nodes[p]._children || [];
+          // avoid duplicates
+          if (!nodes[p]._children.some((c: any) => c.id === n.id)) nodes[p]._children.push(nodes[n.id]);
+        }
       });
     });
-    return ensureNode(rootIdLocal);
+
+    // as fallback, any node without any parents becomes child of a virtual root (so the tree still displays)
+    const virtualRootId = "__virtual_root__";
+    nodes[virtualRootId] = { id: virtualRootId, fullName: "", _children: [] };
+    Object.values(nodes).forEach((n: any) => {
+      if (n.id === virtualRootId) return;
+      const hasParent = (n.parents || []).some((p: string) => nodes[p]);
+      if (!hasParent) {
+        // attach to virtual root only if it's not the chosen topAncestor's ancestors
+        nodes[virtualRootId]._children.push(n);
+      }
+    });
+
+    // If topAncestor has parents -> actually topAncestor is not topmost; handle accordingly by using findTopAncestor above.
+    // final root for d3.hierarchy
+    const rootNode = nodes[topAncestor] || nodes[virtualRootId];
+    // ensure children array available for d3.hierarchy
+    function attachChildren(n: any) {
+      n.children = n._children && n._children.length ? n._children : null;
+      if (n.children) n.children.forEach(attachChildren);
+    }
+    attachChildren(rootNode);
+    return rootNode;
   }
 
   useEffect(() => {
@@ -395,45 +469,45 @@ function TreeCanvas() {
     if (!svgEl) return;
     d3.select(svgEl).selectAll("*").remove();
 
-    // set base font and minimal margins so more fits on screen
     svgEl.style.fontFamily = "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial";
-    svgEl.style.fontSize = "12px"; // readable but compact
+    svgEl.style.fontSize = "12px";
 
     const width = svgEl.clientWidth || 1200;
     const height = svgEl.clientHeight || 700;
 
-    const rootNode = buildHierarchy(rootId);
-    const d3Root = d3.hierarchy(rootNode, (d: any) => (d.children && d.children.length ? d.children : null));
-    // tighter node spacing to show more elements
-    const treeLayout = d3.tree().nodeSize([180, 180]);
+    // build hierarchical data for focused root
+    const focus = SELF_ID;
+    const rootNode = buildHierarchyForRoot(focus);
+
+    const d3Root = d3.hierarchy(rootNode, (d: any) => d.children);
+    // nodeSize: [verticalSpacing, horizontalSpacing] but d3.tree uses x,y coordinates (x down, y across)
+    // we want generations across the horizontal (y) axis and rows vertically (x)
+    const horizontalSpacing = 160; // distance between generations
+    const verticalSpacing = 100; // distance between rows
+    const treeLayout = d3.tree().nodeSize([verticalSpacing, horizontalSpacing]);
     treeLayout(d3Root);
 
     const svg = d3.select(svgEl).attr("tabindex", 0).attr("role", "tree");
 
-    // defs for drop shadow and hover glow (reuse or recreate)
+    // defs
     const defs = svg.append("defs");
     defs.append("filter").attr("id", "node-shadow").html(`<feDropShadow dx='0' dy='2' stdDeviation='4' flood-color='#000' flood-opacity='0.10'/>`);
     defs.append("filter").attr("id", "node-glow").html(`<feGaussianBlur stdDeviation='3' result='coloredBlur'/><feMerge><feMergeNode in='coloredBlur'/><feMergeNode in='SourceGraphic'/></feMerge>`);
 
-    // compute extents to center the diagram in the viewport with minimal margins
+    // compute extents for centering
     const xs = d3Root.descendants().map((d: any) => d.x);
     const ys = d3Root.descendants().map((d: any) => d.y);
     const minX = Math.min(...xs), maxX = Math.max(...xs);
     const minY = Math.min(...ys), maxY = Math.max(...ys);
 
-    // bounding box center
     const midX = (minX + maxX) / 2;
     const midY = (minY + maxY) / 2;
 
-    // minimal margin (in pixels) around the content
     const margin = 20;
-
-    // compute initial translate to center content in the svg
     const initialTranslateX = width / 2 - midY;
     const initialTranslateY = height / 2 - midX;
 
     const g = svg.append("g").attr("class", "tree-group")
-      // apply stored pan/zoom on top of centering so user's ui.pan still applies
       .attr("transform", `translate(${initialTranslateX + (ui.pan.x || 0)},${initialTranslateY + (ui.pan.y || 0)}) scale(${ui.zoom || 1})`);
 
     const linkGen = d3.linkHorizontal().x((d: any) => d.y).y((d: any) => d.x);
@@ -442,17 +516,23 @@ function TreeCanvas() {
       .attr("d", (d: any) => linkGen(d as any) as any)
       .attr("fill", "none").attr("stroke", "#CBD5E1").attr("stroke-width", 1.2);
 
-    // Node group with more compact card sizing
+    // Node group with card visuals
     const node = g.append("g").attr("class", "nodes").selectAll("g").data(d3Root.descendants()).join("g")
       .attr("transform", (d: any) => `translate(${d.y},${d.x})`)
       .attr("role", "treeitem")
       .attr("tabindex", 0)
       .style("cursor", "pointer");
 
-    // Node visuals: slightly smaller rounded card
     node.each(function (d: any) {
       const sel = d3.select(this);
-      const m: Member = d.data;
+      // note: if the root of hierarchy is virtual root, it has empty name — avoid rendering virtual node
+      const m: Member = d.data && d.data.id && d.data.id.startsWith("__virtual") ? { id: d.data.id, fullName: "", gender: "other", isAlive: true, parents: [], spouses: [], children: [] } as any : d.data;
+
+      // skip rendering invisible virtual root
+      if (m.id && m.id === "__virtual_root__") {
+        sel.style("display", "none");
+        return;
+      }
 
       // compact container
       const cardW = 150; const cardH = 64;
@@ -462,7 +542,7 @@ function TreeCanvas() {
         .attr("x", -cardW/2).attr("y", -cardH/2)
         .attr("rx", rx).attr("ry", ry)
         .attr("width", cardW).attr("height", cardH)
-        .attr("fill", m.isAlive ? "#ffffff" : "#fbfbfc")
+        .attr("fill", (m as any).isAlive ? "#ffffff" : "#fbfbfc")
         .attr("stroke", (m.id === focusedId) ? "#2563EB" : (m.gender === 'male' ? '#0ea5a4' : m.gender === 'female' ? '#f472b6' : '#a78bfa'))
         .attr("stroke-width", (m.id === focusedId) ? 2.2 : 1)
         .attr("filter", "url(#node-shadow)")
@@ -472,22 +552,22 @@ function TreeCanvas() {
       const avatarR = 22;
       const avatarCX = -cardW/2 + avatarR + 8;
       const avatarCY = 0;
-      if (m.photo) {
-        sel.append('image').attr('href', m.photo).attr('x', avatarCX - avatarR).attr('y', avatarCY - avatarR).attr('width', avatarR*2).attr('height', avatarR*2)
+      if ((m as any).photo) {
+        sel.append('image').attr('href', (m as any).photo).attr('x', avatarCX - avatarR).attr('y', avatarCY - avatarR).attr('width', avatarR*2).attr('height', avatarR*2)
           .attr('clip-path', `circle(${avatarR}px at ${avatarCX}px ${avatarCY}px)`);
       } else {
-        const color = m.gender === 'male' ? '#06b6d4' : m.gender === 'female' ? '#fb7185' : '#8b5cf6';
+        const color = (m as any).gender === 'male' ? '#06b6d4' : (m as any).gender === 'female' ? '#fb7185' : '#8b5cf6';
         sel.append('circle').attr('cx', avatarCX).attr('cy', avatarCY).attr('r', avatarR).attr('fill', color).attr('opacity', 0.12);
         sel.append('text').attr('x', avatarCX).attr('y', avatarCY + 3).attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
-          .attr('font-size', 11).attr('fill', '#111').text((m.fullName || '??').split(' ').map(s => s[0]).slice(0,2).join(''));
+          .attr('font-size', 11).attr('fill', '#111').text(((m.fullName || '??') as string).split(' ').map(s => s[0]).slice(0,2).join(''));
       }
 
       // Name only
       sel.append('text').attr('x', avatarCX + avatarR + 8).attr('y', -4).attr('font-size', 12).attr('font-weight', 600)
-        .text(m.fullName.length > 30 ? m.fullName.slice(0, 28) + '…' : m.fullName).append('title').text(m.fullName);
+        .text((m.fullName || '').length > 30 ? (m.fullName || '').slice(0, 28) + '…' : (m.fullName || '')).append('title').text(m.fullName || '');
 
-      // Relationship to root (single-line, compact)
-      const rel = computeRelationship(rootId, m.id, members).descriptor;
+      // Relationship to focus (single-line, compact)
+      const rel = computeRelationship(SELF_ID, m.id, members).descriptor;
       sel.append('text').attr('x', avatarCX + avatarR + 8).attr('y', 14).attr('font-size', 10).attr('fill', '#6b7280')
         .text(rel.length > 32 ? rel.slice(0, 30) + '…' : rel);
 
@@ -498,7 +578,6 @@ function TreeCanvas() {
 
     });
 
-    // hover elevation
     node.on('mouseover', function () {
       d3.select(this).select('rect.card-bg').attr('transform', 'translate(0,-3)').attr('filter', 'url(#node-glow)');
     });
@@ -506,7 +585,7 @@ function TreeCanvas() {
       d3.select(this).select('rect.card-bg').attr('transform', null).attr('filter', 'url(#node-shadow)');
     });
 
-    // Click: focus and toggle expanded state — keep view stable
+    // Click: focus and toggle expanded (UI store)
     node.on("click", function (_ev: any, d: any) {
       setFocused(d.data.id);
       toggleExpanded(d.data.id);
@@ -552,7 +631,16 @@ function TreeCanvas() {
       svgNode.removeEventListener("keydown", keyHandler);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [members, JSON.stringify(Array.from(expanded)), ui.zoom, ui.pan.x, ui.pan.y, focusedId, rootId]);
+  }, [
+    members,
+    // expanded is a Set — use stable string key for effect deps
+    Array.from(expanded).join(","),
+    ui.zoom,
+    ui.pan.x,
+    ui.pan.y,
+    focusedId,
+    rootId,
+  ]);
 
   return (
     <div className="flex-1 relative">
@@ -597,8 +685,7 @@ function DetailsPanel() {
         <div><strong>Spouses:</strong> {m.spouses.map((pid) => members[pid]?.fullName || "Unknown").join(", ") || "—"}</div>
         <div><strong>Children:</strong> {m.children.map((pid) => members[pid]?.fullName || "Unknown").join(", ") || "—"}</div>
         <div><strong>Notes:</strong> {m.notes || "—"}</div>
-        <div><strong>Relationship to root:</strong> {computeRelationship(root, m.id, members).descriptor}</div>
-      </div>
+        <div><strong>Relationship to self:</strong> {computeRelationship(SELF_ID, m.id, members).descriptor}</div>      </div>
 
     </aside>
   );

@@ -395,98 +395,123 @@ function TreeCanvas() {
     if (!svgEl) return;
     d3.select(svgEl).selectAll("*").remove();
 
-    const width = svgEl.clientWidth || 1000;
+    // set base font and minimal margins so more fits on screen
+    svgEl.style.fontFamily = "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial";
+    svgEl.style.fontSize = "12px"; // readable but compact
+
+    const width = svgEl.clientWidth || 1200;
     const height = svgEl.clientHeight || 700;
 
     const rootNode = buildHierarchy(rootId);
     const d3Root = d3.hierarchy(rootNode, (d: any) => (d.children && d.children.length ? d.children : null));
+    // tighter node spacing to show more elements
     const treeLayout = d3.tree().nodeSize([180, 180]);
     treeLayout(d3Root);
 
     const svg = d3.select(svgEl).attr("tabindex", 0).attr("role", "tree");
 
-    // defs for drop shadow and hover glow
+    // defs for drop shadow and hover glow (reuse or recreate)
     const defs = svg.append("defs");
-    defs.append("filter").attr("id", "node-shadow").html(`<feDropShadow dx='0' dy='2' stdDeviation='4' flood-color='#000' flood-opacity='0.12'/>`);
+    defs.append("filter").attr("id", "node-shadow").html(`<feDropShadow dx='0' dy='2' stdDeviation='4' flood-color='#000' flood-opacity='0.10'/>`);
     defs.append("filter").attr("id", "node-glow").html(`<feGaussianBlur stdDeviation='3' result='coloredBlur'/><feMerge><feMergeNode in='coloredBlur'/><feMergeNode in='SourceGraphic'/></feMerge>`);
 
-    const g = svg.append("g").attr("class", "tree-group").attr("transform", `translate(${ui.pan.x},${ui.pan.y}) scale(${ui.zoom})`);
+    // compute extents to center the diagram in the viewport with minimal margins
+    const xs = d3Root.descendants().map((d: any) => d.x);
+    const ys = d3Root.descendants().map((d: any) => d.y);
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
+
+    // bounding box center
+    const midX = (minX + maxX) / 2;
+    const midY = (minY + maxY) / 2;
+
+    // minimal margin (in pixels) around the content
+    const margin = 20;
+
+    // compute initial translate to center content in the svg
+    const initialTranslateX = width / 2 - midY;
+    const initialTranslateY = height / 2 - midX;
+
+    const g = svg.append("g").attr("class", "tree-group")
+      // apply stored pan/zoom on top of centering so user's ui.pan still applies
+      .attr("transform", `translate(${initialTranslateX + (ui.pan.x || 0)},${initialTranslateY + (ui.pan.y || 0)}) scale(${ui.zoom || 1})`);
 
     const linkGen = d3.linkHorizontal().x((d: any) => d.y).y((d: any) => d.x);
 
     g.append("g").attr("class", "links").selectAll("path").data(d3Root.links()).join("path")
       .attr("d", (d: any) => linkGen(d as any) as any)
-      .attr("fill", "none").attr("stroke", "#CBD5E1").attr("stroke-width", 1.5);
+      .attr("fill", "none").attr("stroke", "#CBD5E1").attr("stroke-width", 1.2);
 
-    // Node group
+    // Node group with more compact card sizing
     const node = g.append("g").attr("class", "nodes").selectAll("g").data(d3Root.descendants()).join("g")
       .attr("transform", (d: any) => `translate(${d.y},${d.x})`)
       .attr("role", "treeitem")
       .attr("tabindex", 0)
       .style("cursor", "pointer");
 
-    // Node visuals: rounded card with avatar and text
+    // Node visuals: slightly smaller rounded card
     node.each(function (d: any) {
       const sel = d3.select(this);
       const m: Member = d.data;
 
-      // Container group for shadow and card
+      // compact container
+      const cardW = 150; const cardH = 64;
+      const rx = 10; const ry = 10;
       sel.append("rect")
         .attr("class", "card-bg")
-        .attr("x", -86).attr("y", -36)
-        .attr("rx", 12).attr("ry", 12)
-        .attr("width", 172).attr("height", 72)
-        .attr("fill", m.isAlive ? "#ffffff" : "#f8fafc")
+        .attr("x", -cardW/2).attr("y", -cardH/2)
+        .attr("rx", rx).attr("ry", ry)
+        .attr("width", cardW).attr("height", cardH)
+        .attr("fill", m.isAlive ? "#ffffff" : "#fbfbfc")
         .attr("stroke", (m.id === focusedId) ? "#2563EB" : (m.gender === 'male' ? '#0ea5a4' : m.gender === 'female' ? '#f472b6' : '#a78bfa'))
-        .attr("stroke-width", (m.id === focusedId) ? 2.5 : 1)
+        .attr("stroke-width", (m.id === focusedId) ? 2.2 : 1)
         .attr("filter", "url(#node-shadow)")
-        .style("transition", "transform 150ms, box-shadow 150ms, stroke-width 150ms");
+        .style("transition", "transform 120ms, stroke-width 120ms");
 
-      // Avatar circle
-      const avatarX = -68, avatarY = -20;
+      // Avatar circle on the left
+      const avatarR = 22;
+      const avatarCX = -cardW/2 + avatarR + 8;
+      const avatarCY = 0;
       if (m.photo) {
-        sel.append('image').attr('href', m.photo).attr('x', avatarX).attr('y', avatarY).attr('width', 56).attr('height', 56).attr('clip-path', 'circle(28px at ' + (avatarX + 28) + ' ' + (avatarY + 28) + ')');
+        sel.append('image').attr('href', m.photo).attr('x', avatarCX - avatarR).attr('y', avatarCY - avatarR).attr('width', avatarR*2).attr('height', avatarR*2)
+          .attr('clip-path', `circle(${avatarR}px at ${avatarCX}px ${avatarCY}px)`);
       } else {
-        // colored circle
         const color = m.gender === 'male' ? '#06b6d4' : m.gender === 'female' ? '#fb7185' : '#8b5cf6';
-        sel.append('circle').attr('cx', avatarX + 28).attr('cy', avatarY + 28).attr('r', 28).attr('fill', color).attr('opacity', 0.12);
-        sel.append('text').attr('x', avatarX + 28).attr('y', avatarY + 32).attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
-          .attr('font-size', 12).attr('fill', '#111').text((m.fullName || '??').split(' ').map(s => s[0]).slice(0,2).join(''));
+        sel.append('circle').attr('cx', avatarCX).attr('cy', avatarCY).attr('r', avatarR).attr('fill', color).attr('opacity', 0.12);
+        sel.append('text').attr('x', avatarCX).attr('y', avatarCY + 3).attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
+          .attr('font-size', 11).attr('fill', '#111').text((m.fullName || '??').split(' ').map(s => s[0]).slice(0,2).join(''));
       }
 
-      // Name
-      sel.append('text').attr('x', -28).attr('y', -6).attr('font-size', 13).attr('font-weight', 600).text(m.fullName.length > 20 ? m.fullName.slice(0, 18) + '…' : m.fullName)
-        .append('title').text(m.fullName);
+      // Name (compact positioning)
+      sel.append('text').attr('x', avatarCX + avatarR + 8).attr('y', -6).attr('font-size', 12).attr('font-weight', 600)
+        .text(m.fullName.length > 22 ? m.fullName.slice(0, 20) + '…' : m.fullName).append('title').text(m.fullName);
 
-      // Subtitle (age / occupation)
-      sel.append('text').attr('x', -28).attr('y', 14).attr('font-size', 11).attr('fill', '#6b7280').text(`${ageOrLifespan(m)}${m.occupation ? ' · ' + m.occupation : ''}`);
+      // Subtitle (age / occupation) smaller
+      sel.append('text').attr('x', avatarCX + avatarR + 8).attr('y', 12).attr('font-size', 10).attr('fill', '#6b7280')
+        .text(`${ageOrLifespan(m)}${m.occupation ? ' · ' + m.occupation : ''}`);
 
-      // small status dot for focused
+      // focused dot
       if (m.id === focusedId) {
-        sel.append('circle').attr('cx', 74).attr('cy', -28).attr('r', 6).attr('fill', '#2563EB');
+        sel.append('circle').attr('cx', cardW/2 - 12).attr('cy', -cardH/2 + 12).attr('r', 5).attr('fill', '#2563EB');
       }
 
     });
 
-    // interactions: hover elevates, focus shows thicker stroke
-    node.on('mouseover', function (ev: any, d: any) {
+    // hover elevation
+    node.on('mouseover', function () {
       d3.select(this).select('rect.card-bg').attr('transform', 'translate(0,-3)').attr('filter', 'url(#node-glow)');
     });
-    node.on('mouseout', function (ev: any, d: any) {
+    node.on('mouseout', function () {
       d3.select(this).select('rect.card-bg').attr('transform', null).attr('filter', 'url(#node-shadow)');
     });
 
-    // Click: focus and toggle expanded state — do NOT change pan/zoom so node stays put
+    // Click: focus and toggle expanded state — keep view stable
     node.on("click", function (_ev: any, d: any) {
-      // set focused node (updates stroke and details panel)
       setFocused(d.data.id);
-      // toggle expanded UI state (visual only, read-only)
       toggleExpanded(d.data.id);
-      // IMPORTANT: do not call setUI to change pan/zoom here — that caused nodes to jump.
     });
 
     node.on("dblclick", function (_ev: any, d: any) {
-      // read-only double click toggles expanded recursively (UI only)
       const traverse = (n: any, setOpen: boolean) => {
         const id = n.data.id;
         if (setOpen) expanded.add(id); else expanded.delete(id);
@@ -494,11 +519,8 @@ function TreeCanvas() {
       };
       const isOpen = expanded.has(d.data.id);
       traverse(d, !isOpen);
-      toggleExpanded(d.data.id); // trigger update
+      toggleExpanded(d.data.id);
     });
-
-    node.on("mouseover", function () { d3.select(this).select("rect.card-bg").attr("stroke-width", 2.5); });
-    node.on("mouseout", function () { d3.select(this).select("rect.card-bg").attr("stroke-width", (d: any) => (d.data.id === focusedId ? 2.5 : 1)); });
 
     const zoomed = (event: any) => {
       g.attr("transform", event.transform);
@@ -508,22 +530,7 @@ function TreeCanvas() {
     const zoom = d3.zoom().scaleExtent([0.25, 3]).on("zoom", debounce(zoomed, 50));
     d3.select(svgEl).call(zoom as any);
 
-    // minimap (optional)
-    if (miniRef.current) {
-      const miniSvg = d3.select(miniRef.current);
-      miniSvg.selectAll("*").remove();
-      const mw = 220, mh = 160;
-      miniSvg.attr("viewBox", `0 0 ${mw} ${mh}`).attr("width", 220).attr("height", 160);
-      const xs = d3Root.descendants().map((d: any) => d.y);
-      const ys = d3Root.descendants().map((d: any) => d.x);
-      const xScale = d3.scaleLinear().domain([Math.min(...xs), Math.max(...xs)]).range([10, mw - 10]);
-      const yScale = d3.scaleLinear().domain([Math.min(...ys), Math.max(...ys)]).range([10, mh - 10]);
-      miniSvg.append("g").selectAll("circle").data(d3Root.descendants()).join("circle")
-        .attr("cx", (d: any) => xScale(d.y)).attr("cy", (d: any) => yScale(d.x)).attr("r", 3).attr("fill", (d: any) => (d.data.id === focusedId ? "#ef4444" : "#9ca3af"))
-        .on("click", (ev: any, d: any) => setFocused(d.data.id));
-    }
-
-    // keyboard navigation (basic)
+    // keyboard navigation
     const svgNode = svgEl;
     const keyHandler = (ev: KeyboardEvent) => {
       if (!focusedId) return;
@@ -550,7 +557,6 @@ function TreeCanvas() {
     <div className="flex-1 relative">
       <svg ref={svgRef} width="100%" height="100%" style={{ minHeight: 520 }} aria-label="Family tree canvas" />
       <div style={{ position: "absolute", right: 10, bottom: 10, width: 240, background: "rgba(255,255,255,0.95)", borderRadius: 6, padding: 6 }}>
-        {/* <svg ref={miniRef} width={220} height={160} /> */}
       </div>
     </div>
   );

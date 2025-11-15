@@ -1,0 +1,286 @@
+{
+  "self": "p1",
+  "persons": [
+    {
+      "id": "p1",
+      "name": "Arun Sharma",
+      "age": 38,
+      "isAlive": true,
+      "gender": "male",
+      "place": "Bengaluru, India",
+      "occupation": "Software Architect",
+      "picture": "https://example.com/images/arun.jpg"
+    },
+    {
+      "id": "p2",
+      "name": "Neha Sharma",
+      "age": 36,
+      "isAlive": true,
+      "gender": "female",
+      "place": "Bengaluru, India",
+      "occupation": "Graphic Designer",
+      "picture": "https://example.com/images/neha.jpg"
+    },
+    {
+      "id": "p3",
+      "name": "Ramesh Sharma",
+      "age": 65,
+      "isAlive": true,
+      "gender": "male",
+      "place": "Jaipur, India",
+      "occupation": "Retired Banker",
+      "picture": "https://example.com/images/ramesh.jpg"
+    },
+    {
+      "id": "p4",
+      "name": "Sushma Sharma",
+      "age": 63,
+      "isAlive": true,
+      "gender": "female",
+      "place": "Jaipur, India",
+      "occupation": "School Teacher (Ret.)",
+      "picture": "https://example.com/images/sushma.jpg"
+    },
+    {
+      "id": "p5",
+      "name": "Vikram Sharma",
+      "age": 41,
+      "isAlive": true,
+      "gender": "male",
+      "place": "Mumbai, India",
+      "occupation": "Civil Engineer",
+      "picture": "https://example.com/images/vikram.jpg"
+    },
+    {
+      "id": "p6",
+      "name": "Ishaan Sharma",
+      "age": 10,
+      "isAlive": true,
+      "gender": "male",
+      "place": "Bengaluru, India",
+      "occupation": "Student",
+      "picture": "https://example.com/images/ishaan.jpg"
+    },
+    {
+      "id": "p7",
+      "name": "Maya Sharma",
+      "age": 7,
+      "isAlive": true,
+      "gender": "female",
+      "place": "Bengaluru, India",
+      "occupation": "Student",
+      "picture": "https://example.com/images/maya.jpg"
+    },
+    {
+      "id": "p8",
+      "name": "Kishore Sharma",
+      "age": 88,
+      "isAlive": false,
+      "gender": "male",
+      "place": "Jaipur, India",
+      "occupation": "Farmer (Ret.)",
+      "picture": "https://example.com/images/kishore.jpg"
+    },
+    {
+      "id": "p9",
+      "name": "Radha Devi",
+      "age": 86,
+      "isAlive": false,
+      "gender": "female",
+      "place": "Jaipur, India",
+      "occupation": "Homemaker",
+      "picture": "https://example.com/images/radha.jpg"
+    },
+    {
+      "id": "p10",
+      "name": "Harish Gupta",
+      "age": 90,
+      "isAlive": false,
+      "gender": "male",
+      "place": "Lucknow, India",
+      "occupation": "Professor (Ret.)",
+      "picture": "https://example.com/images/harish.jpg"
+    },
+    {
+      "id": "p11",
+      "name": "Leela Gupta",
+      "age": 88,
+      "isAlive": false,
+      "gender": "female",
+      "place": "Lucknow, India",
+      "occupation": "Writer (Ret.)",
+      "picture": "https://example.com/images/leela.jpg"
+    },
+    {
+      "id": "p12",
+      "name": "Sanjay Verma",
+      "age": 66,
+      "isAlive": true,
+      "gender": "male",
+      "place": "Bengaluru, India",
+      "occupation": "Business Owner",
+      "picture": "https://example.com/images/sanjay.jpg"
+    },
+    {
+      "id": "p13",
+      "name": "Anita Verma",
+      "age": 64,
+      "isAlive": true,
+      "gender": "female",
+      "place": "Bengaluru, India",
+      "occupation": "Counselor",
+      "picture": "https://example.com/images/anita.jpg"
+    },
+    {
+      "id": "p14",
+      "name": "Deepak Sharma",
+      "age": 70,
+      "isAlive": true,
+      "gender": "male",
+      "place": "Jaipur, India",
+      "occupation": "Retired Magistrate",
+      "picture": "https://example.com/images/deepak.jpg"
+    },
+    {
+      "id": "p15",
+      "name": "Meena Sharma",
+      "age": 68,
+      "isAlive": true,
+      "gender": "female",
+      "place": "Jaipur, India",
+      "occupation": "Bank Manager (Ret.)",
+      "picture": "https://example.com/images/meena.jpg"
+    },
+    {
+      "id": "p16",
+      "name": "Rohan Sharma",
+      "age": 28,
+      "isAlive": true,
+      "gender": "male",
+      "place": "Pune, India",
+      "occupation": "Data Scientist",
+      "picture": "https://example.com/images/rohan.jpg"
+    },
+    {
+      "id": "p17",
+      "name": "Priya Kapoor",
+      "age": 34,
+      "isAlive": true,
+      "gender": "female",
+      "place": "Bengaluru, India",
+      "occupation": "UX Researcher",
+      "picture": "https://example.com/images/priya.jpg"
+    },
+    {
+      "id": "p18",
+      "name": "Sameer Khan",
+      "age": 15,
+      "isAlive": true,
+      "gender": "male",
+      "place": "Bengaluru, India",
+      "occupation": "Student",
+      "picture": "https://example.com/images/sameer.jpg"
+    },
+    {
+      "id": "p19",
+      "name": "Rita Iyer",
+      "age": 44,
+      "isAlive": true,
+      "gender": "female",
+      "place": "Chennai, India",
+      "occupation": "Entrepreneur",
+      "picture": "https://example.com/images/rita.jpg"
+    },
+    {
+      "id": "p20",
+      "name": "Gopal Sharma",
+      "age": 112,
+      "isAlive": false,
+      "gender": "male",
+      "place": "Jaipur, India",
+      "occupation": "Village Head (historical)",
+      "picture": "https://example.com/images/gopal.jpg"
+    }
+  ],
+  "marriages": [
+    {
+      "id": "m1",
+      "partners": ["p1", "p2"],
+      "startDate": "2009-04-21",
+      "endDate": null,
+      "notes": "First legal marriage of p1"
+    },
+    {
+      "id": "m2",
+      "partners": ["p3", "p4"],
+      "startDate": "1980-06-15",
+      "endDate": null
+    },
+    {
+      "id": "m3",
+      "partners": ["p8", "p9"],
+      "startDate": "1950-01-01",
+      "endDate": "2000-12-31"
+    },
+    {
+      "id": "m4",
+      "partners": ["p10", "p11"],
+      "startDate": "1948-05-12",
+      "endDate": "2010-10-10"
+    },
+    {
+      "id": "m5",
+      "partners": ["p1", "p19"],
+      "startDate": "2018-07-01",
+      "endDate": "2019-12-31",
+      "notes": "Civil partnership that ended; kept for historical record"
+    },
+    {
+      "id": "m6",
+      "partners": ["p12", "p13"],
+      "startDate": "1985-03-08",
+      "endDate": null
+    },
+    {
+      "id": "m7",
+      "partners": ["p14", "p15"],
+      "startDate": "1975-09-20",
+      "endDate": null
+    }
+  ],
+  "relationships": [
+    { "type": "parent", "from": "p3", "to": "p1" },
+    { "type": "parent", "from": "p4", "to": "p1" },
+    { "type": "parent", "from": "p3", "to": "p5" },
+    { "type": "parent", "from": "p4", "to": "p5" },
+    { "type": "spouse", "from": "p1", "to": "p2", "marriageId": "m1" },
+    { "type": "spouse", "from": "p1", "to": "p19", "marriageId": "m5" },
+    { "type": "parent", "from": "p1", "to": "p6" },
+    { "type": "parent", "from": "p2", "to": "p6" },
+    { "type": "parent", "from": "p1", "to": "p7" },
+    { "type": "parent", "from": "p2", "to": "p7" },
+    { "type": "parent", "from": "p8", "to": "p3" },
+    { "type": "parent", "from": "p9", "to": "p3" },
+    { "type": "parent", "from": "p10", "to": "p4" },
+    { "type": "parent", "from": "p11", "to": "p4" },
+    { "type": "sibling", "from": "p1", "to": "p5" },
+    { "type": "spouse", "from": "p3", "to": "p4", "marriageId": "m2" },
+    { "type": "spouse", "from": "p8", "to": "p9", "marriageId": "m3" },
+    { "type": "spouse", "from": "p10", "to": "p11", "marriageId": "m4" },
+    { "type": "sibling", "from": "p3", "to": "p14" },
+    { "type": "parent", "from": "p14", "to": "p16" },
+    { "type": "parent", "from": "p15", "to": "p16" },
+    { "type": "cousin", "from": "p1", "to": "p16" },
+    { "type": "parent", "from": "p12", "to": "p2" },
+    { "type": "parent", "from": "p13", "to": "p2" },
+    { "type": "sibling", "from": "p2", "to": "p17" },
+    { "type": "spouse", "from": "p12", "to": "p13", "marriageId": "m6" },
+    { "type": "parent", "from": "p1", "to": "p18", "notes": "step-child (p1 was guardian between 2016-2018)" },
+    { "type": "guardian", "from": "p1", "to": "p18", "startDate": "2016-02-01", "endDate": "2018-12-31" },
+    { "type": "adoptive_parent", "from": "p2", "to": "p18" },
+    { "type": "spouse", "from": "p14", "to": "p15", "marriageId": "m7" },
+    { "type": "parent", "from": "p20", "to": "p8" },
+    { "type": "grandparent", "from": "p8", "to": "p1" },
+    { "type": "grandparent", "from": "p9", "to": "p1" }
+  ]
+}

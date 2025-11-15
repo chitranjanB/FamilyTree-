@@ -341,7 +341,7 @@ function Header() {
             <ul className="absolute z-40 bg-white border w-full mt-1 max-h-56 overflow-auto">
               {results.map((r) => (
                 <li key={r.id} className="p-2 hover:bg-gray-100 cursor-pointer" onClick={() => { setFocused(r.id); setQuery(""); }}>
-                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center justify-between">
                     <div>
                       <div className="font-medium">{r.fullName}</div>
                       <div className="text-xs text-gray-500">{(r.location && `${r.location.city || ''}${r.location.city ? ', ' : ''}${r.location.country || ''}`) || 'Location unknown'}</div>
@@ -482,13 +482,14 @@ function TreeCanvas() {
           .attr('font-size', 11).attr('fill', '#111').text((m.fullName || '??').split(' ').map(s => s[0]).slice(0,2).join(''));
       }
 
-      // Name (compact positioning)
-      sel.append('text').attr('x', avatarCX + avatarR + 8).attr('y', -6).attr('font-size', 12).attr('font-weight', 600)
-        .text(m.fullName.length > 22 ? m.fullName.slice(0, 20) + '…' : m.fullName).append('title').text(m.fullName);
+      // Name only
+      sel.append('text').attr('x', avatarCX + avatarR + 8).attr('y', -4).attr('font-size', 12).attr('font-weight', 600)
+        .text(m.fullName.length > 30 ? m.fullName.slice(0, 28) + '…' : m.fullName).append('title').text(m.fullName);
 
-      // Subtitle (age / occupation) smaller
-      sel.append('text').attr('x', avatarCX + avatarR + 8).attr('y', 12).attr('font-size', 10).attr('fill', '#6b7280')
-        .text(`${ageOrLifespan(m)}${m.occupation ? ' · ' + m.occupation : ''}`);
+      // Relationship to root (single-line, compact)
+      const rel = computeRelationship(rootId, m.id, members).descriptor;
+      sel.append('text').attr('x', avatarCX + avatarR + 8).attr('y', 14).attr('font-size', 10).attr('fill', '#6b7280')
+        .text(rel.length > 32 ? rel.slice(0, 30) + '…' : rel);
 
       // focused dot
       if (m.id === focusedId) {

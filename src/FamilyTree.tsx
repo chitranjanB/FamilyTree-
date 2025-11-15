@@ -304,8 +304,15 @@ function Header() {
 
   useEffect(() => {
     if (!query) return setResults([]);
-    const q = query.toLowerCase();
-    const res = Object.values(members).filter((m) => m.fullName.toLowerCase().includes(q) || m.id === query).slice(0, 10);
+    const q = query.toLowerCase().trim();
+    // search by name OR place (city or country). removed search by id.
+    const res = Object.values(members).filter((m) => {
+      const nameMatch = m.fullName && m.fullName.toLowerCase().includes(q);
+      const city = (m.location && m.location.city) ? m.location.city.toLowerCase() : "";
+      const country = (m.location && m.location.country) ? m.location.country.toLowerCase() : "";
+      const placeMatch = city.includes(q) || country.includes(q);
+      return nameMatch || placeMatch;
+    }).slice(0, 10);
     setResults(res);
   }, [query, members]);
 
@@ -329,12 +336,17 @@ function Header() {
 
       <div className="flex-1 px-4">
         <div className="relative">
-          <input className="w-full rounded p-2 border" placeholder="Search by name or id..." value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input className="w-full rounded p-2 border" placeholder="Search by name or place..." value={query} onChange={(e) => setQuery(e.target.value)} />
           {results.length > 0 && (
             <ul className="absolute z-40 bg-white border w-full mt-1 max-h-56 overflow-auto">
               {results.map((r) => (
                 <li key={r.id} className="p-2 hover:bg-gray-100 cursor-pointer" onClick={() => { setFocused(r.id); setQuery(""); }}>
-                  {r.fullName} <span className="text-xs text-gray-500 ml-2">({r.id})</span>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="font-medium">{r.fullName}</div>
+                      <div className="text-xs text-gray-500">{(r.location && `${r.location.city || ''}${r.location.city ? ', ' : ''}${r.location.country || ''}`) || 'Location unknown'}</div>
+                    </div>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -345,6 +357,7 @@ function Header() {
     </header>
   );
 }
+
 
 /* TreeCanvas: D3-managed read-only visualization with improved node design */
 function TreeCanvas() {
@@ -580,22 +593,10 @@ function DetailsPanel() {
         <div><strong>Relationship to root:</strong> {computeRelationship(root, m.id, members).descriptor}</div>
       </div>
 
-      <div className="mt-4 text-sm text-gray-500">
-        This view is read-only. Editing is disabled.
-      </div>
     </aside>
   );
 }
 
-/* Notifications (simple informational, read-only) */
-function Notifications() {
-  // small static info note
-  return (
-    <div className="fixed left-4 bottom-4 z-40">
-      <div className="p-2 bg-blue-50 text-blue-700 rounded shadow">Read-only mode — edits disabled.</div>
-    </div>
-  );
-}
 
 /* Main App */
 export default function FamilyTree() {
@@ -608,7 +609,6 @@ export default function FamilyTree() {
         </div>
         <DetailsPanel />
       </div>
-      <Notifications />
       <footer className="p-2 text-xs text-gray-500 text-center">View-only • Sample data embedded • JSON Schema included for reference</footer>
     </div>
   );
